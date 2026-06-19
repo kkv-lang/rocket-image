@@ -1,2 +1,2 @@
-# rocket-image
-rocket blasting off
+#Gallery Maker
+Make  your own galleries

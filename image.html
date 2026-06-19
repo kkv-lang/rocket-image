@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scrapbook Maker</title>
+  <style>
+    :root {
+      --bg: #f7f3eb;
+      --surface: #fffaf3;
+      --surface-2: #fff7e8;
+      --text: #2f2418;
+      --muted: #7a6651;
+      --primary: #b36b3d;
+      --primary-dark: #96552b;
+      --danger: #b42318;
+      --border: #e6d5b8;
+      --shadow: 0 14px 32px rgba(47, 36, 24, 0.1);
+      --radius: 18px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Comic Sans MS", "Segoe Print", cursive;
+      background: linear-gradient(180deg, #fff9ef 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app {
+      max-width: 1300px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px;
+      background: linear-gradient(90deg, #fff7e1, #fff1d0);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .toolbar h1 {
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+
+    .toolbar input[type="text"] {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 1rem;
+      min-width: 240px;
+      background: #fff;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    button,
+    label.button-like {
+      appearance: none;
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      border-radius: 999px;
+      transition: transform 0.08s ease, background 0.2s ease;
+    }
+
+    button:hover,
+    label.button-like:hover {
+      transform: translateY(-1px);
+    }
+
+    .button-primary {
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      box-shadow: 0 8px 18px rgba(179, 107, 61, 0.28);
+    }
+
+    .button-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .button-secondary {
+      background: #fff;
+      color: var(--text);
+      padding: 10px 14px;
+      border: 1px solid var(--border);
+    }
+
+    .book-list {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 14px 18px 0;
+    }
+
+    .book-tab {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 999px;
+    }
+
+    .book-tab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .dropzone {
+      margin: 18px;
+      padding: 28px 18px;
+      border: 2px dashed #d7a978;
+      background: #fffaf0;
+      border-radius: 14px;
+      text-align: center;
+      color: var(--muted);
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .dropzone.active {
+      background: #fff3d8;
+      border-color: var(--primary);
+      color: var(--primary-dark);
+    }
+
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 16px;
+      padding: 0 18px 18px;
+    }
+
+    .card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 8px 18px rgba(47, 36, 24, 0.06);
+    }
+
+    .card img {
+      width: 100%;
+      height: 230px;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+
+    .card footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .card input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+
+    .card button {
+      background: #fde8e8;
+      color: var(--danger);
+      padding: 8px 10px;
+      font-size: 0.9rem;
+    }
+
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 48px 10px;
+      font-size: 1rem;
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(47, 36, 24, 0.76);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 30;
+      padding: 16px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal img {
+      max-width: 100%;
+      max-height: 85vh;
+      border-radius: 12px;
+      box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
+      background: #000;
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    @media (max-width: 640px) {
+      .toolbar {
+        align-items: flex-start;
+      }
+      .toolbar input[type="text"] {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <section class="panel">
+      <div class="toolbar">
+        <input id="bookTitle" type="text" value="My Scrapbook" aria-label="Scrapbook title" />
+        <div class="actions">
+          <button id="newBookBtn" class="button-secondary">New Book</button>
+          <button id="deleteBookBtn" class="button-secondary">Delete Book</button>
+          <label class="button-primary button-like" for="fileInput">Add Photos</label>
+          <input id="fileInput" type="file" accept="image/*" multiple />
+        </div>
+      </div>
+      <div class="book-list" id="bookList"></div>
+      <div id="dropzone" class="dropzone">Drop photos into this scrapbook, or click Add Photos</div>
+      <div id="gallery" class="gallery"></div>
+    </section>
+  </div>
+
+  <div id="modal" class="modal">
+    <img id="modalImage" src="" alt="Preview" />
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'scrapbook-maker-books';
+    let books = [];
+    let selectedBookId = null;
+
+    const bookTitle = document.getElementById('bookTitle');
+    const bookList = document.getElementById('bookList');
+    const fileInput = document.getElementById('fileInput');
+    const gallery = document.getElementById('gallery');
+    const dropzone = document.getElementById('dropzone');
+    const newBookBtn = document.getElementById('newBookBtn');
+    const deleteBookBtn = document.getElementById('deleteBookBtn');
+    const modal = document.getElementById('modal');
+    const modalImage = document.getElementById('modalImage');
+
+    function loadData() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        try {
+          books = JSON.parse(saved);
+        } catch (e) {
+          books = [];
+        }
+      }
+      if (!books.length) {
+        books = [{
+          id: crypto.randomUUID(),
+          title: 'My Scrapbook',
+          pages: []
+        }];
+      }
+      selectedBookId = books[0].id;
+      renderAll();
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function addImages(files) {
+      const currentBook = books.find((book) => book.id === selectedBookId);
+      if (!currentBook) return;
+      const fileList = Array.from(files || []);
+      for (const file of fileList) {
+        if (!file.type.startsWith('image/')) continue;
+        const src = await readFileAsDataUrl(file);
+        currentBook.pages.unshift({
+          id: crypto.randomUUID(),
+          name: file.name,
+          src
+        });
+      }
+      saveData();
+      renderGallery();
+    }
+
+    function renderBookTabs() {
+      bookList.innerHTML = '';
+      books.forEach((book) => {
+        const tab = document.createElement('button');
+        tab.className = 'book-tab' + (book.id === selectedBookId ? ' active' : '');
+        tab.textContent = book.title || 'Untitled Book';
+        tab.addEventListener('click', () => {
+          selectedBookId = book.id;
+          bookTitle.value = book.title || 'My Scrapbook';
+          renderAll();
+        });
+        bookList.appendChild(tab);
+      });
+    }
+
+    function renderGallery() {
+      const currentBook = books.find((book) => book.id === selectedBookId);
+      gallery.innerHTML = '';
+      if (!currentBook || !currentBook.pages.length) {
+        gallery.innerHTML = '<div class="empty">No photos in this scrapbook yet.</div>';
+        return;
+      }
+
+      currentBook.pages.forEach((item) => {
+        const card = document.createElement('div');
+        card.className= 'card';
+
+        const img = document.createElement('img');
+        img.src = item.src;
+        img.alt = item.name;
+        img.addEventListener('click', () => {
+          modalImage.src = item.src;
+          modal.classList.add('open');
+        });
+
+        const footer = document.createElement('footer');
+        const caption = document.createElement('input');
+        caption.type = 'text';
+        caption.value = item.name;
+        caption.addEventListener('input', (e) => {
+          item.name = e.target.value;
+          saveData();
+        });
+
+        const remove = document.createElement('button');
+        remove.textContent = 'Remove';
+        remove.addEventListener('click', () => {
+          currentBook.pages = currentBook.pages.filter((page) => page.id !== item.id);
+          saveData();
+          renderGallery();
+        });
+
+        footer.appendChild(caption);
+        footer.appendChild(remove);
+        card.appendChild(img);
+        card.appendChild(footer);
+        gallery.appendChild(card);
+      });
+    }
+
+    function renderAll() {
+      const currentBook = books.find((book) => book.id === selectedBookId);
+      if (currentBook) {
+        bookTitle.value = currentBook.title || 'My Scrapbook';
+      }
+      renderBookTabs();
+      renderGallery();
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      await addImages(e.target.files);
+      e.target.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('active');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((eventName) => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('active');
+      });
+    });
+
+    dropzone.addEventListener('drop', async (e) => {
+      await addImages(e.dataTransfer.files);
+    });
+
+    newBookBtn.addEventListener('click', () => {
+      const newBook = {
+        id: crypto.randomUUID(),
+        title: 'New Scrapbook',
+        pages: []
+      };
+      books.push(newBook);
+      selectedBookId = newBook.id;
+      saveData();
+      renderAll();
+    });
+
+    deleteBookBtn.addEventListener('click', () => {
+      if (books.length <= 1) return;
+      books = books.filter((book) => book.id !== selectedBookId);
+      selectedBookId = books[0].id;
+      saveData();
+      renderAll();
+    });
+
+    bookTitle.addEventListener('input', () => {
+      const currentBook = books.find((book) => book.id === selectedBookId);
+      if (currentBook) {
+        currentBook.title = bookTitle.value || 'My Scrapbook';
+        saveData();
+        renderBookTabs();
+      }
+    });
+
+    modal.addEventListener('click', () => modal.classList.remove('open'));
+
+    loadData();
+  </script>
+</body>
+</html>
