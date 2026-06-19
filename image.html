@@ -27,7 +27,9 @@
 
     body {
       font-family: "Comic Sans MS", "Segoe Print", cursive;
-      background: linear-gradient(180deg, #fff9ef 0%, var(--bg) 100%);
+      background:
+        radial-gradient(circle at top, rgba(255, 241, 208, 0.9), transparent 22%),
+        linear-gradient(180deg, #fff9ef 0%, var(--bg) 100%);
       color: var(--text);
       min-height: 100vh;
     }
@@ -57,18 +59,38 @@
       flex-wrap: wrap;
     }
 
-    .toolbar h1 {
-      font-size: 1.6rem;
-      font-weight: 800;
+    .toolbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+      flex-wrap: wrap;
     }
 
-    .toolbar input[type="text"] {
+    .toolbar input[type="text"],
+    .toolbar input[type="search"],
+    .toolbar select {
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 10px 12px;
-      font-size: 1rem;
-      min-width: 240px;
+      font-size: 0.95rem;
       background: #fff;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .toolbar input[type="text"] {
+      min-width: 240px;
+      flex: 1;
+    }
+
+    .toolbar input[type="search"] {
+      min-width: 220px;
+      flex: 1;
+    }
+
+    .toolbar select {
+      min-width: 150px;
     }
 
     .actions {
@@ -76,6 +98,16 @@
       gap: 10px;
       align-items: center;
       flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      white-space: nowrap;
     }
 
     button,
@@ -86,6 +118,7 @@
       font-weight: 700;
       border-radius: 999px;
       transition: transform 0.08s ease, background 0.2s ease;
+      font-family: inherit;
     }
 
     button:hover,
@@ -162,6 +195,16 @@
       overflow: hidden;
       position: relative;
       box-shadow: 0 8px 18px rgba(47, 36, 24, 0.06);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 22px rgba(47, 36, 24, 0.12);
+    }
+
+    .card.dragging {
+      opacity: 0.5;
     }
 
     .card img {
@@ -186,6 +229,7 @@
       border-radius: 8px;
       font-size: 0.95rem;
       background: #fff;
+      font-family: inherit;
     }
 
     .card button {
@@ -217,9 +261,30 @@
       display: flex;
     }
 
+    .modal-panel {
+      position: relative;
+      max-width: min(980px, 100%);
+      width: 100%;
+    }
+
+    .modal-controls {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .modal-controls button {
+      background: rgba(255, 255, 255, 0.88);
+      color: var(--text);
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+    }
+
     .modal img {
-      max-width: 100%;
+      width: 100%;
       max-height: 85vh;
+      object-fit: contain;
       border-radius: 12px;
       box-shadow: 0 18px 45px rgba(0, 0, 0, 0.35);
       background: #000;
@@ -233,7 +298,11 @@
       .toolbar {
         align-items: flex-start;
       }
-      .toolbar input[type="text"] {
+      .toolbar input[type="text"],
+      .toolbar input[type="search"] {
+        width: 100%;
+      }
+      .toolbar-controls {
         width: 100%;
       }
     }
@@ -243,8 +312,18 @@
   <div class="app">
     <section class="panel">
       <div class="toolbar">
-        <input id="bookTitle" type="text" value="My Scrapbook" aria-label="Scrapbook title" />
+        <div class="toolbar-controls">
+          <input id="bookTitle" type="text" value="My Scrapbook" aria-label="Scrapbook title" />
+          <span id="bookStats" class="stat-pill">0 photos</span>
+          <input id="searchInput" type="search" placeholder="Search captions..." aria-label="Search photos" />
+          <select id="sortSelect" aria-label="Sort photos">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="name">Name A–Z</option>
+          </select>
+        </div>
         <div class="actions">
+          <button id="shuffleBtn" class="button-secondary">Shuffle</button>
           <button id="newBookBtn" class="button-secondary">New Book</button>
           <button id="deleteBookBtn" class="button-secondary">Delete Book</button>
           <label class="button-primary button-like" for="fileInput">Add Photos</label>
@@ -258,23 +337,40 @@
   </div>
 
   <div id="modal" class="modal">
-    <img id="modalImage" src="" alt="Preview" />
+    <div class="modal-panel">
+      <div class="modal-controls">
+        <button id="prevBtn" aria-label="Previous photo">◀</button>
+        <button id="downloadBtn" aria-label="Download photo">⬇</button>
+        <button id="nextBtn" aria-label="Next photo">▶</button>
+      </div>
+      <img id="modalImage" src="" alt="Preview" />
+    </div>
   </div>
 
   <script>
     const STORAGE_KEY = 'scrapbook-maker-books';
     let books = [];
     let selectedBookId = null;
+    let currentModalPages = [];
+    let currentModalIndex = 0;
+    let draggedPhotoId = null;
 
     const bookTitle = document.getElementById('bookTitle');
+    const bookStats = document.getElementById('bookStats');
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
     const bookList = document.getElementById('bookList');
     const fileInput = document.getElementById('fileInput');
     const gallery = document.getElementById('gallery');
     const dropzone = document.getElementById('dropzone');
     const newBookBtn = document.getElementById('newBookBtn');
     const deleteBookBtn = document.getElementById('deleteBookBtn');
+    const shuffleBtn = document.getElementById('shuffleBtn');
     const modal = document.getElementById('modal');
     const modalImage = document.getElementById('modalImage');
+    const prevBtn = document.getElementById('prevBtn');
+    const nextBtn = document.getElementById('nextBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
 
     function loadData() {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -300,6 +396,10 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
     }
 
+    function getCurrentBook() {
+      return books.find((book) => book.id === selectedBookId);
+    }
+
     function readFileAsDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -309,8 +409,69 @@
       });
     }
 
+    function sortPages(pages) {
+      const copy = [...pages];
+      const sortMode = sortSelect.value;
+      if (sortMode === 'name') {
+        return copy.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+      }
+      if (sortMode === 'oldest') {
+        return copy.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      }
+      return copy.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    }
+
+    function getVisiblePages() {
+      const currentBook = getCurrentBook();
+      if (!currentBook) return [];
+      const query = searchInput.value.trim().toLowerCase();
+      return sortPages(currentBook.pages).filter((item) => {
+        const matchesQuery = !query || (item.name || '').toLowerCase().includes(query);
+        return matchesQuery;
+      });
+    }
+
+    function updateStats() {
+      const currentBook = getCurrentBook();
+      if (!currentBook) {
+        bookStats.textContent = '0 photos';
+        return;
+      }
+      const visibleCount = getVisiblePages().length;
+      const totalCount = currentBook.pages.length;
+      bookStats.textContent = visibleCount === totalCount
+        ? `${totalCount} photo${totalCount === 1 ? '' : 's'}`
+        : `${visibleCount} of ${totalCount} photo${totalCount === 1 ? '' : 's'}`;
+    }
+
+    function openModal(index) {
+      currentModalPages = getVisiblePages();
+      if (!currentModalPages.length) return;
+      currentModalIndex = Math.max(0, Math.min(index, currentModalPages.length - 1));
+      modalImage.src = currentModalPages[currentModalIndex].src;
+      modal.classList.add('open');
+    }
+
+    function closeModal() {
+      modal.classList.remove('open');
+    }
+
+    function goToModal(step) {
+      if (!currentModalPages.length) return;
+      currentModalIndex = (currentModalIndex + step + currentModalPages.length) % currentModalPages.length;
+      modalImage.src = currentModalPages[currentModalIndex].src;
+    }
+
+    function downloadCurrentImage() {
+      if (!modalImage.src) return;
+      const link = document.createElement('a');
+      link.href = modalImage.src;
+      link.download = `photo-${Date.now()}.png`;
+      link.click();
+    }
+
     async function addImages(files) {
-      const currentBook = books.find((book) => book.id === selectedBookId);
+      const currentBook = getCurrentBook();
       if (!currentBook) return;
       const fileList = Array.from(files || []);
       for (const file of fileList) {
@@ -319,11 +480,13 @@
         currentBook.pages.unshift({
           id: crypto.randomUUID(),
           name: file.name,
-          src
+          src,
+          createdAt: Date.now()
         });
       }
       saveData();
       renderGallery();
+      updateStats();
     }
 
     function renderBookTabs() {
@@ -342,23 +505,31 @@
     }
 
     function renderGallery() {
-      const currentBook = books.find((book) => book.id === selectedBookId);
+      const currentBook = getCurrentBook();
       gallery.innerHTML = '';
-      if (!currentBook || !currentBook.pages.length) {
+      if (!currentBook) return;
+      const visiblePages = getVisiblePages();
+      updateStats();
+      if (!currentBook.pages.length) {
         gallery.innerHTML = '<div class="empty">No photos in this scrapbook yet.</div>';
         return;
       }
+      if (!visiblePages.length) {
+        gallery.innerHTML = '<div class="empty">No photos match your search.</div>';
+        return;
+      }
 
-      currentBook.pages.forEach((item) => {
+      visiblePages.forEach((item, index) => {
         const card = document.createElement('div');
-        card.className= 'card';
+        card.className = 'card';
+        card.draggable = true;
+        card.dataset.id = item.id;
 
         const img = document.createElement('img');
         img.src = item.src;
         img.alt = item.name;
         img.addEventListener('click', () => {
-          modalImage.src = item.src;
-          modal.classList.add('open');
+          openModal(index);
         });
 
         const footer = document.createElement('footer');
@@ -368,12 +539,46 @@
         caption.addEventListener('input', (e) => {
           item.name = e.target.value;
           saveData();
+          updateStats();
         });
 
         const remove = document.createElement('button');
         remove.textContent = 'Remove';
         remove.addEventListener('click', () => {
           currentBook.pages = currentBook.pages.filter((page) => page.id !== item.id);
+          saveData();
+          renderGallery();
+        });
+
+        card.addEventListener('dragstart', () => {
+          draggedPhotoId = item.id;
+          card.classList.add('dragging');
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedPhotoId = null;
+          card.classList.remove('dragging');
+          document.querySelectorAll('.card').forEach((el) => el.classList.remove('drag-over'));
+        });
+
+        card.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          card.classList.add('drag-over');
+        });
+
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over');
+        });
+
+        card.addEventListener('drop', (e) => {
+          e.preventDefault();
+          card.classList.remove('drag-over');
+          if (!draggedPhotoId || draggedPhotoId === item.id) return;
+          const fromIndex = currentBook.pages.findIndex((page) => page.id === draggedPhotoId);
+          const toIndex = currentBook.pages.findIndex((page) => page.id === item.id);
+          if (fromIndex === -1 || toIndex === -1) return;
+          const [moved] = currentBook.pages.splice(fromIndex, 1);
+          currentBook.pages.splice(toIndex, 0, moved);
           saveData();
           renderGallery();
         });
@@ -387,12 +592,13 @@
     }
 
     function renderAll() {
-      const currentBook = books.find((book) => book.id === selectedBookId);
+      const currentBook = getCurrentBook();
       if (currentBook) {
         bookTitle.value = currentBook.title || 'My Scrapbook';
       }
       renderBookTabs();
       renderGallery();
+      updateStats();
     }
 
     fileInput.addEventListener('change', async (e) => {
@@ -438,8 +644,19 @@
       renderAll();
     });
 
+    shuffleBtn.addEventListener('click', () => {
+      const currentBook = getCurrentBook();
+      if (!currentBook || !currentBook.pages.length) return;
+      for (let i = currentBook.pages.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [currentBook.pages[i], currentBook.pages[j]] = [currentBook.pages[j], currentBook.pages[i]];
+      }
+      saveData();
+      renderGallery();
+    });
+
     bookTitle.addEventListener('input', () => {
-      const currentBook = books.find((book) => book.id === selectedBookId);
+      const currentBook = getCurrentBook();
       if (currentBook) {
         currentBook.title = bookTitle.value || 'My Scrapbook';
         saveData();
@@ -447,7 +664,42 @@
       }
     });
 
-    modal.addEventListener('click', () => modal.classList.remove('open'));
+    searchInput.addEventListener('input', () => {
+      renderGallery();
+    });
+
+    sortSelect.addEventListener('change', () => {
+      renderGallery();
+    });
+
+    prevBtn.addEventListener('click', () => {
+      goToModal(-1);
+    });
+
+    nextBtn.addEventListener('click', () => {
+      goToModal(1);
+    });
+
+    downloadBtn.addEventListener('click', () => {
+      downloadCurrentImage();
+    });
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeModal();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!modal.classList.contains('open')) return;
+      if (e.key === 'Escape') {
+        closeModal();
+      } else if (e.key === 'ArrowLeft') {
+        goToModal(-1);
+      } else if (e.key === 'ArrowRight') {
+        goToModal(1);
+      }
+    });
 
     loadData();
   </script>
